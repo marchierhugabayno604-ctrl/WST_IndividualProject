@@ -2,6 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\GrainAssessmentController;
+use App\Http\Controllers\AiAnalysisController;
+use App\Http\Controllers\MillingRecordController;
+use App\Http\Controllers\ProductionRecordController;
 use App\Http\Controllers\Reports\ReportsDashboardController;
 use App\Http\Controllers\Reports\GrainQualityReportController;
 use App\Http\Controllers\Reports\AiAnalysisReportController;
@@ -26,28 +30,40 @@ Route::prefix('auth')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
+| Core Data Modules — CRUD
+| All authenticated users (admin, mill_manager, operator)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('auth:sanctum')->group(function () {
+
+    // Grain Assessments  — /api/grain-assessments
+    Route::apiResource('grain-assessments', GrainAssessmentController::class);
+
+    // AI Analyses        — /api/ai-analyses
+    Route::apiResource('ai-analyses', AiAnalysisController::class);
+
+    // Milling Records    — /api/milling-records
+    Route::apiResource('milling-records', MillingRecordController::class);
+
+    // Production Records — /api/production-records
+    Route::apiResource('production-records', ProductionRecordController::class);
+});
+
+/*
+|--------------------------------------------------------------------------
 | Reports Analytics Module
-| Protected: must be logged in (Sanctum) + must be admin or mill_manager
+| Restricted to admin and mill_manager roles only
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth:sanctum', 'role:admin,mill_manager'])
     ->prefix('reports')
     ->group(function () {
 
-        // Dashboard summary
-        Route::get('/dashboard',          [ReportsDashboardController::class,       'index']);
-
-        // Grain quality report
-        Route::get('/grain-quality',      [GrainQualityReportController::class,     'index']);
-
-        // AI analysis report
-        Route::get('/ai-analysis',        [AiAnalysisReportController::class,       'index']);
-
-        // Milling performance report
-        Route::get('/milling-performance',[MillingPerformanceReportController::class,'index']);
-
-        // Production analytics  (?group_by=daily|weekly|monthly|yearly)
-        Route::get('/production',         [ProductionAnalyticsController::class,    'index']);
+        Route::get('/dashboard',           [ReportsDashboardController::class,        'index']);
+        Route::get('/grain-quality',       [GrainQualityReportController::class,      'index']);
+        Route::get('/ai-analysis',         [AiAnalysisReportController::class,        'index']);
+        Route::get('/milling-performance', [MillingPerformanceReportController::class, 'index']);
+        Route::get('/production',          [ProductionAnalyticsController::class,     'index']);
 
         // Saved report history
         Route::get('/',                         [ReportExportController::class, 'index']);

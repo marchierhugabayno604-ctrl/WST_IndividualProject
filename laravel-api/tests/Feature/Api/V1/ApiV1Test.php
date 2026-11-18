@@ -1,0 +1,242 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
+use Tests\TestCase;
+
+class ApiV1Test extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_versioned_endpoints_require_a_jwt(): void
+    {
+        $this->getJson('/api/v1/products')->assertUnauthorized();
+        $this->getJson('/api/v1/users')->assertUnauthorized();
+    }
+
+    public function test_registration_hashes_password_and_issues_least_privileged_jwt(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'New Operator',
+            'email' => 'operator@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'admin',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.user.role', 'operator')
+            ->assertJsonPath('data.token_type', 'bearer')
+            ->assertJsonPath('data.expires_in', 3600)
+            ->assertJsonMissingPath('data.user.password');
+
+        $user = User::where('email', 'operator@example.test')->firstOrFail();
+        $this->assertSame('operator', $user->role);
+        $this->assertTrue(password_verify('password123', $user->password));
+
+        $this->withToken($response->json('data.access_token'))
+            ->getJson('/api/v1/users')
+            ->assertForbidden();
+    }
+
+    public function test_jwt_login_me_refresh_and_logout_revoke_old_tokens(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'jwt@example.test',
+            'password' => 'password123',
+            'role' => 'operator',
+        ]);
+
+        $login = $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'password123',
+        ])->assertOk()->assertJsonPath('message', 'Login successful');
+
+        $token = $login->json('data.access_token');
+
+        $this->withToken($token)->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.id', $user->id);
+
+        $refresh = $this->withToken($token)->postJson('/api/v1/auth/refresh')
+            ->assertOk()
+            ->assertJsonPath('message', 'Token refreshed');
+
+        $refreshedToken = $refresh->json('data.access_token');
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->withToken($refreshedToken)->postJson('/api/v1/auth/logout')->assertOk();
+        $this->withToken($refreshedToken)->getJson('/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function test_invalid_login_returns_401_and_missing_fields_return_422(): void
+    {
+        $user = User::factory()->create(['password' => 'password123']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'incorrect',
+        ])->assertUnauthorized()->assertJsonPath('error.message', 'Invalid credentials.');
+
+        $this->postJson('/api/v1/auth/login', ['password' => 'password123'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+    }
+
+    public function test_product_crud_filters_sorting_and_optional_fields(): void
+    {
+        $owner = User::factory()->create(['role' => 'operator']);
+        $token = $this->tokenFor($owner);
+
+        $created = $this->withToken($token)->postJson('/api/v1/products', [
+            'name' => 'Phone Case',
+            'description' => 'Protective case',
+            'price' => 29.95,
+            'status' => 'active',
+        ]);
+        $created->assertCreated()
+            ->assertJsonPath('data.name', 'Phone Case')
+            ->assertJsonMissingPath('data.description');
+
+        $phone = Product::where('name', 'Phone Case')->firstOrFail();
+        Product::factory()->for($owner)->create(['name' => 'Phone Pro', 'price' => 99, 'status' => 'active']);
+        Product::factory()->for($owner)->create(['name' => 'Rice Bag', 'price' => 15, 'status' => 'inactive']);
+
+        $this->withToken($token)->getJson('/api/v1/products?status=active&product=*Phone*&sort=-price&include=author,details')
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Phone Pro')
+            ->assertJsonPath('data.1.name', 'Phone Case')
+            ->assertJsonPath('data.1.description', 'Protective case')
+            ->assertJsonPath('data.1.user.name', $owner->name)
+            ->assertJsonPath('meta.total', 2);
+
+        $this->withToken($token)->getJson('/api/v1/products?include=unknown')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('include');
+
+        $this->withToken($token)->patchJson('/api/v1/products/'.$phone->id, ['status' => 'inactive'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'inactive');
+        $this->assertSame('Phone Case', $phone->fresh()->name);
+
+        $this->withToken($token)->putJson('/api/v1/products/'.$phone->id, [
+            'name' => 'Replacement Case',
+            'description' => null,
+            'price' => 31,
+            'status' => 'active',
+        ])->assertOk()->assertJsonPath('data.name', 'Replacement Case');
+
+        $this->withToken($token)->deleteJson('/api/v1/products/'.$phone->id)->assertOk();
+        $this->assertDatabaseMissing('products', ['id' => $phone->id]);
+    }
+
+    public function test_product_filters_reject_unapproved_sort_columns(): void
+    {
+        $user = User::factory()->create(['role' => 'operator']);
+
+        $this->withToken($this->tokenFor($user))
+            ->getJson('/api/v1/products?sort=password')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sort');
+    }
+
+    public function test_product_ownership_and_nested_product_ownership_are_enforced(): void
+    {
+        $owner = User::factory()->create(['role' => 'operator']);
+        $other = User::factory()->create(['role' => 'operator']);
+        $product = Product::factory()->for($owner)->create();
+
+        $this->withToken($this->tokenFor($other))
+            ->patchJson('/api/v1/products/'.$product->id, ['name' => 'Stolen'])
+            ->assertForbidden();
+
+        $this->withToken($this->tokenFor($other))
+            ->patchJson('/api/v1/users/'.$other->id.'/products/'.$product->id, ['name' => 'Stolen'])
+            ->assertNotFound();
+    }
+
+    public function test_owner_can_manage_only_their_nested_products(): void
+    {
+        $owner = User::factory()->create(['role' => 'operator']);
+        $token = $this->tokenFor($owner);
+
+        $created = $this->withToken($token)->postJson('/api/v1/users/'.$owner->id.'/products', [
+            'name' => 'Nested product',
+            'description' => 'Owned by this user',
+            'price' => 20,
+            'status' => 'active',
+        ])->assertCreated();
+
+        $productId = $created->json('data.id');
+        $this->withToken($token)->getJson('/api/v1/users/'.$owner->id.'/products')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+
+        $this->withToken($token)->patchJson('/api/v1/users/'.$owner->id.'/products/'.$productId, ['name' => 'Renamed'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Renamed');
+
+        $this->withToken($token)->putJson('/api/v1/users/'.$owner->id.'/products/'.$productId, [
+            'name' => 'Replaced',
+            'description' => null,
+            'price' => 22,
+            'status' => 'active',
+        ])->assertOk()->assertJsonPath('data.name', 'Replaced');
+
+        $this->withToken($token)->deleteJson('/api/v1/users/'.$owner->id.'/products/'.$productId)->assertOk();
+        $this->assertDatabaseMissing('products', ['id' => $productId]);
+    }
+
+    public function test_role_or_password_changes_revoke_all_old_jwts(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $subject = User::factory()->create(['role' => 'mill_manager']);
+        $oldSubjectToken = $this->tokenFor($subject);
+        $adminToken = $this->tokenFor($admin);
+
+        $this->withToken($adminToken)->patchJson('/api/v1/users/'.$subject->id, ['role' => 'operator'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'operator');
+
+        $this->withToken($oldSubjectToken)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->assertSame(1, $subject->fresh()->token_version);
+    }
+
+    public function test_admin_can_create_read_replace_and_delete_users_without_exposing_passwords(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $token = $this->tokenFor($admin);
+
+        $created = $this->withToken($token)->postJson('/api/v1/users', [
+            'name' => 'Created Operator',
+            'email' => 'created@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'operator',
+        ])->assertCreated()->assertJsonPath('data.role', 'operator')
+            ->assertJsonMissingPath('data.password');
+
+        $userId = $created->json('data.id');
+
+        $this->withToken($token)->getJson('/api/v1/users?include=products')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $admin->id);
+
+        $this->withToken($token)->putJson('/api/v1/users/'.$userId, [
+            'name' => 'Replaced Operator',
+            'email' => 'replaced@example.test',
+            'role' => 'operator',
+        ])->assertOk()->assertJsonPath('data.name', 'Replaced Operator');
+
+        $this->withToken($token)->deleteJson('/api/v1/users/'.$userId)->assertOk();
+        $this->assertDatabaseMissing('users', ['id' => $userId]);
+    }
+
+    private function tokenFor(User $user): string
+    {
+        return JWTAuth::fromUser($user);
+    }
+}

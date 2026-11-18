@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
@@ -21,17 +20,17 @@ class AuthController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
-            'role'     => ['nullable', 'in:admin,mill_manager,operator'],
         ]);
 
         $user = User::create([
             'name'     => $validated['name'],
             'email'    => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role'     => $validated['role'] ?? 'operator',
+            'password' => $validated['password'],
+            // Public registration cannot grant manager or administrator roles.
+            'role'     => 'operator',
         ]);
 
-        $token = $user->createToken('agrimill-token')->plainTextToken;
+        $token = $user->createToken('agrimill-token', $user->apiTokenAbilities())->plainTextToken;
 
         return response()->json([
             'message' => 'Registration successful.',
@@ -63,7 +62,7 @@ class AuthController extends Controller
 
         /** @var User $user */
         $user  = Auth::user();
-        $token = $user->createToken('agrimill-token')->plainTextToken;
+        $token = $user->createToken('agrimill-token', $user->apiTokenAbilities())->plainTextToken;
 
         return response()->json([
             'message' => 'Login successful.',

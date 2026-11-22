@@ -28,6 +28,41 @@ class MillingRecordController extends Controller
         return response()->json(['data' => $query->paginate(15)]);
     }
 
+    // GET /api/milling-records/low-recovery?threshold=60
+    public function lowRecovery(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'threshold'  => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'start_date' => ['sometimes', 'date'],
+            'end_date'   => ['sometimes', 'date', 'after_or_equal:start_date'],
+        ]);
+
+        $threshold = (float) ($validated['threshold'] ?? 60);
+        $query = MillingRecord::with('user:id,name', 'grainAssessment:id,rice_variety,quality_grade')
+            ->whereNotNull('milling_recovery_rate')
+            ->where('milling_recovery_rate', '<', $threshold)
+            ->orderBy('milling_recovery_rate')
+            ->orderByDesc('milling_date');
+
+        if (isset($validated['start_date'])) {
+            $query->whereDate('milling_date', '>=', $validated['start_date']);
+        }
+        if (isset($validated['end_date'])) {
+            $query->whereDate('milling_date', '<=', $validated['end_date']);
+        }
+
+        $alertCount = (clone $query)->count();
+
+        return response()->json([
+            'message' => 'Low milling recovery batches retrieved successfully.',
+            'data' => [
+                'threshold' => $threshold,
+                'alert_count' => $alertCount,
+                'records' => $query->paginate(15),
+            ],
+        ]);
+    }
+
     // POST /api/milling-records
     public function store(StoreMillingRecordRequest $request): JsonResponse
     {

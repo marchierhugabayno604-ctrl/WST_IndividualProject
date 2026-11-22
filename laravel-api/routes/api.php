@@ -42,6 +42,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // AI Analyses        — /api/ai-analyses
     Route::apiResource('ai-analyses', AiAnalysisController::class);
 
+    // Low recovery batches
+    Route::get('milling-records/low-recovery', [MillingRecordController::class, 'lowRecovery']);
+
     // Milling Records    — /api/milling-records
     Route::apiResource('milling-records', MillingRecordController::class);
 

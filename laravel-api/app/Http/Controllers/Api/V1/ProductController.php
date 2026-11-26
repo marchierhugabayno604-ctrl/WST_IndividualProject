@@ -6,7 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ReplaceProductRequest;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
-use App\Http\Resources\ProductResource;
+use App\Http\Resources\ProductResource as LegacyProductResource;
+use App\Http\Resources\V1\ProductResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
@@ -21,12 +22,7 @@ class ProductController extends Controller
         $query = ProductQuery::filtered(Product::query(), $request);
         $products = $query->paginate(15)->withQueryString();
 
-        return ApiResponse::success(ProductResource::collection($products)->resolve($request), 'Products retrieved.', 200, [
-            'current_page' => $products->currentPage(),
-            'per_page' => $products->perPage(),
-            'total' => $products->total(),
-            'last_page' => $products->lastPage(),
-        ]);
+        return ProductResource::collection($products)->response();
     }
 
     public function store(StoreProductRequest $request): JsonResponse
@@ -34,7 +30,7 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
         $product = $request->user()->products()->create($request->mappedAttributes());
 
-        return ApiResponse::success((new ProductResource($product))->resolve($request), 'Product created.', 201);
+        return ApiResponse::success((new LegacyProductResource($product))->resolve($request), 'Product created.', 201);
     }
 
     public function show(Request $request, Product $product): JsonResponse
@@ -42,7 +38,7 @@ class ProductController extends Controller
         $this->authorize('view', $product);
         $product = ProductQuery::loadRequestedRelationships($product, $request);
 
-        return ApiResponse::success((new ProductResource($product))->resolve($request), 'Product retrieved.');
+        return (new ProductResource($product))->response();
     }
 
     public function replace(ReplaceProductRequest $request, Product $product): JsonResponse
@@ -50,7 +46,7 @@ class ProductController extends Controller
         $this->authorize('update', $product);
         $product->update($request->mappedAttributes());
 
-        return ApiResponse::success((new ProductResource($product->refresh()))->resolve($request), 'Product replaced.');
+        return ApiResponse::success((new LegacyProductResource($product->refresh()))->resolve($request), 'Product replaced.');
     }
 
     public function update(UpdateProductRequest $request, Product $product): JsonResponse
@@ -58,7 +54,7 @@ class ProductController extends Controller
         $this->authorize('update', $product);
         $product->update($request->mappedAttributes());
 
-        return ApiResponse::success((new ProductResource($product->refresh()))->resolve($request), 'Product updated.');
+        return ApiResponse::success((new LegacyProductResource($product->refresh()))->resolve($request), 'Product updated.');
     }
 
     public function destroy(Request $request, Product $product): JsonResponse

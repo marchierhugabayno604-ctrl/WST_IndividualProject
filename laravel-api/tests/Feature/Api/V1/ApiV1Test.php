@@ -107,10 +107,10 @@ class ApiV1Test extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/products?status=active&product=*Phone*&sort=-price&include=author,details')
             ->assertOk()
-            ->assertJsonPath('data.0.name', 'Phone Pro')
-            ->assertJsonPath('data.1.name', 'Phone Case')
-            ->assertJsonPath('data.1.description', 'Protective case')
-            ->assertJsonPath('data.1.user.name', $owner->name)
+            ->assertJsonPath('data.0.attributes.product', 'Phone Pro')
+            ->assertJsonPath('data.1.attributes.product', 'Phone Case')
+            ->assertJsonPath('data.1.attributes.description', 'Protective case')
+            ->assertJsonPath('data.1.relationships.author.data.id', $owner->id)
             ->assertJsonPath('meta.total', 2);
 
         $this->withToken($token)->getJson('/api/v1/products?include=unknown')
@@ -131,6 +131,34 @@ class ApiV1Test extends TestCase
 
         $this->withToken($token)->deleteJson('/api/v1/products/'.$phone->id)->assertOk();
         $this->assertDatabaseMissing('products', ['id' => $phone->id]);
+    }
+
+    public function test_product_resource_returns_paginated_jsonapi_payload_and_404_for_missing_product(): void
+    {
+        $owner = User::factory()->create(['role' => 'operator']);
+        $token = $this->tokenFor($owner);
+        Product::factory()->count(31)->for($owner)->create();
+
+        $firstPage = $this->withToken($token)->getJson('/api/v1/products')->assertOk();
+        $firstPage->assertJsonCount(15, 'data')
+            ->assertJsonPath('data.0.type', 'product')
+            ->assertJsonPath('data.0.relationships.author.data.type', 'user')
+            ->assertJsonPath('meta.per_page', 15)
+            ->assertJsonPath('meta.total', 31)
+            ->assertJsonPath('meta.current_page', 1);
+        $this->assertNotNull($firstPage->json('links.next'));
+
+        $this->withToken($token)->getJson('/api/v1/products?page=2')
+            ->assertOk()
+            ->assertJsonCount(15, 'data')
+            ->assertJsonPath('meta.current_page', 2);
+
+        $this->withToken($token)->getJson('/api/v1/products/'.$firstPage->json('data.0.id'))
+            ->assertOk()
+            ->assertJsonPath('data.type', 'product');
+
+        $this->withToken($token)->getJson('/api/v1/products/999999')
+            ->assertNotFound();
     }
 
     public function test_product_filters_reject_unapproved_sort_columns(): void

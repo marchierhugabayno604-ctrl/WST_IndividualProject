@@ -12,7 +12,6 @@ use App\Http\Controllers\Reports\AiAnalysisReportController;
 use App\Http\Controllers\Reports\MillingPerformanceReportController;
 use App\Http\Controllers\Reports\ProductionAnalyticsController;
 use App\Http\Controllers\Reports\ReportExportController;
-use App\Models\Product;
 use Illuminate\Http\Request;
 
 /*
@@ -81,7 +80,3 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-// TEMPORARY: delete in Step 7. Returns every product so we can see the seeded data.
-Route::get('/products', function () {
-    return Product::all();
-});

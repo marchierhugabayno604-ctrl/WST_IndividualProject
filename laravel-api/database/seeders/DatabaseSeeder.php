@@ -21,10 +21,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Test User', 'password' => 'password', 'role' => 'operator'],
         );
 
-        User::firstOrCreate(
-            ['email' => 'manager@manager.com'],
-            ['name' => 'API Manager', 'password' => 'password', 'role' => 'mill_manager', 'is_manager' => true],
-        );
+        $this->call(ManagerSeeder::class);
 
         // Create 10 fake users
         $users = User::factory(10)->create();

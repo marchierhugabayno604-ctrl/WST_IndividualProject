@@ -429,6 +429,7 @@ class ApiV1Test extends TestCase
             ->assertJsonMissingPath('data.attributes.password');
 
         $userId = $created->json('data.id');
+        $this->assertTrue(password_verify('password123', User::findOrFail($userId)->password));
 
         $this->withToken($token)->getJson('/api/v1/users?include=products')
             ->assertOk()

@@ -7,7 +7,6 @@ use App\Http\Requests\Api\V1\ReplaceProductRequest;
 use App\Http\Requests\Api\V1\StoreProductRequest;
 use App\Http\Requests\Api\V1\UpdateProductRequest;
 use App\Http\Resources\V1\ProductResource;
-use App\Http\Responses\ApiResponse;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -64,10 +63,5 @@ class UserProductsController extends APIController
         $product->delete();
 
         return $this->ok('Product successfully deleted');
-    }
-
-    private function assertProductBelongsToUser(User $user, Product $product): void
-    {
-        abort_unless($product->user_id === $user->id, 404);
     }
 }

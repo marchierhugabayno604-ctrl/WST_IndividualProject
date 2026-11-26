@@ -3,23 +3,24 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\LoginUserRequest;
+use App\Http\Requests\Api\RegisterUserRequest;
 use App\Http\Resources\UserResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\User;
+use App\Traits\ApiResponses;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
-    public function register(Request $request): JsonResponse
+    // Gives this controller the ok(), success(), and error() response helpers.
+    use ApiResponses;
+
+    public function register(RegisterUserRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
-        ]);
+        $validated = $request->validated();
 
         $user = User::create($validated + ['role' => 'operator']);
         $token = Auth::guard('api')->login($user);
@@ -27,12 +28,9 @@ class AuthController extends Controller
         return $this->tokenResponse($request, $user, $token, 'Registered successfully', 200);
     }
 
-    public function login(Request $request): JsonResponse
+    public function login(LoginUserRequest $request): JsonResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
+        $credentials = $request->validated();
 
         $guard = Auth::guard('api');
         $token = $guard->attempt($credentials);
@@ -49,9 +47,9 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return ApiResponse::success(
-            (new UserResource(Auth::guard('api')->user()))->resolve($request),
+        return $this->ok(
             'User retrieved',
+            (new UserResource(Auth::guard('api')->user()))->resolve($request),
         );
     }
 
@@ -68,7 +66,7 @@ class AuthController extends Controller
     {
         Auth::guard('api')->logout();
 
-        return ApiResponse::success(null, 'Successfully logged out');
+        return $this->ok('Successfully logged out');
     }
 
     private function tokenResponse(
@@ -78,11 +76,11 @@ class AuthController extends Controller
         string $message,
         int $status = 200,
     ): JsonResponse {
-        return ApiResponse::success([
+        return $this->success($message, [
             'user' => (new UserResource($user))->resolve($request),
             'access_token' => $token,
             'token_type' => 'bearer',
             'expires_in' => Auth::guard('api')->factory()->getTTL() * 60,
-        ], $message, $status);
+        ], $status);
     }
 }

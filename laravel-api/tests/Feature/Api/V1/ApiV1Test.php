@@ -115,6 +115,15 @@ class ApiV1Test extends TestCase
             ],
         ])->assertUnprocessable()->assertJsonValidationErrors('data.relationships.user.data.id');
 
+        $manager = User::factory()->create(['role' => 'mill_manager', 'is_manager' => true]);
+        $managerToken = $this->tokenFor($manager);
+        $this->withToken($managerToken)->postJson('/api/v1/products', [
+            'data' => [
+                'attributes' => ['product' => 'Manager created', 'price' => 2, 'status' => 'A'],
+                'relationships' => ['user' => ['data' => ['id' => $otherOwner->id]]],
+            ],
+        ])->assertCreated()->assertJsonPath('data.relationships.author.data.id', $otherOwner->id);
+
         $phone = Product::where('name', 'Phone Case')->firstOrFail();
         Product::factory()->for($owner)->create(['name' => 'Phone Pro', 'price' => 99, 'status' => 'active']);
         Product::factory()->for($owner)->create(['name' => 'Rice Bag', 'price' => 15, 'status' => 'inactive']);
@@ -149,7 +158,10 @@ class ApiV1Test extends TestCase
             'data' => ['relationships' => ['user' => ['data' => ['id' => $otherOwner->id]]]],
         ])->assertUnprocessable()->assertJsonValidationErrors('data.relationships.user.data.id');
 
-        $managerToken = $this->tokenFor(User::factory()->create(['role' => 'mill_manager', 'is_manager' => true]));
+        $this->withToken($managerToken)->patchJson('/api/v1/products/'.$phone->id, [
+            'data' => ['relationships' => ['user' => ['data' => ['id' => $otherOwner->id]]]],
+        ])->assertOk()->assertJsonPath('data.relationships.author.data.id', $otherOwner->id);
+
         $this->withToken($managerToken)->putJson('/api/v1/products/'.$phone->id, [
             'data' => [
                 'attributes' => [

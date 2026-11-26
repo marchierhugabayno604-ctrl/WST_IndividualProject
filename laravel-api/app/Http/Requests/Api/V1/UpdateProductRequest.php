@@ -15,11 +15,12 @@ class UpdateProductRequest extends BaseProductRequest
             'data.attributes.description' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'data.attributes.price' => ['sometimes', 'numeric', 'min:0'],
             'data.attributes.status' => ['sometimes', 'string', 'in:A,C,H,X,active,inactive'],
-            'data.relationships.user.data.id' => ['sometimes', 'integer', 'exists:users,id'],
+            // Changing ownership is denied by default.
+            'data.relationships.user.data.id' => ['prohibited'],
         ];
 
-        if ($this->user()?->tokenCan(Abilities::UpdateOwnProduct)) {
-            $rules['data.relationships.user.data.id'] = ['prohibited'];
+        if ($this->user()?->tokenCan(Abilities::UpdateProduct)) {
+            $rules['data.relationships.user.data.id'] = ['sometimes', 'integer', 'exists:users,id'];
         }
 
         return $rules;

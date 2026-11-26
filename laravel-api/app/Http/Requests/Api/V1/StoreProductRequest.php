@@ -23,7 +23,7 @@ class StoreProductRequest extends BaseProductRequest
         ];
 
         $user = $this->user();
-        if ($user?->tokenCan(Abilities::CreateOwnProduct)) {
+        if ($user !== null && ! $user->tokenCan(Abilities::CreateProduct)) {
             $rules[$userIdAttribute][] = 'size:'.$user->getKey();
         }
 

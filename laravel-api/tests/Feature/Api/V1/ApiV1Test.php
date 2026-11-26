@@ -130,9 +130,11 @@ class ApiV1Test extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('include');
 
-        $this->withToken($token)->patchJson('/api/v1/products/'.$phone->id, ['status' => 'inactive'])
+        $this->withToken($token)->patchJson('/api/v1/products/'.$phone->id, [
+            'data' => ['attributes' => ['status' => 'inactive']],
+        ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'inactive');
+            ->assertJsonPath('data.attributes.status', 'inactive');
         $this->assertSame('Phone Case', $phone->fresh()->name);
 
         $this->withToken($token)->putJson('/api/v1/products/'.$phone->id, [

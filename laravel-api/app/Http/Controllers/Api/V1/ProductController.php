@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Requests\ReplaceProductRequest;
+use App\Http\Requests\Api\V1\ReplaceProductRequest;
 use App\Http\Requests\Api\V1\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Http\Filters\V1\ProductFilter;
@@ -53,7 +53,7 @@ class ProductController extends APIController
         $this->authorize('update', $product);
         $product->update($request->mappedAttributes());
 
-        return ApiResponse::success((new LegacyProductResource($product->refresh()))->resolve($request), 'Product replaced.');
+        return (new ProductResource($product->refresh()))->response();
     }
 
     public function update(UpdateProductRequest $request, Product $product): JsonResponse

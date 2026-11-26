@@ -136,11 +136,25 @@ class ApiV1Test extends TestCase
         $this->assertSame('Phone Case', $phone->fresh()->name);
 
         $this->withToken($token)->putJson('/api/v1/products/'.$phone->id, [
-            'name' => 'Replacement Case',
-            'description' => null,
-            'price' => 31,
-            'status' => 'active',
-        ])->assertOk()->assertJsonPath('data.name', 'Replacement Case');
+            'data' => [
+                'attributes' => [
+                    'product' => 'Replacement Case',
+                    'description' => 'Replacement description',
+                    'price' => 31,
+                    'status' => 'active',
+                ],
+                'relationships' => ['user' => ['data' => ['id' => $owner->id]]],
+            ],
+        ])->assertOk()->assertJsonPath('data.attributes.product', 'Replacement Case');
+
+        $this->withToken($token)->putJson('/api/v1/products/'.$phone->id, [
+            'data' => ['attributes' => ['product' => 'Incomplete']],
+        ])->assertUnprocessable()->assertJsonValidationErrors([
+            'data.attributes.description',
+            'data.attributes.price',
+            'data.attributes.status',
+            'data.relationships.user.data.id',
+        ]);
 
         $this->withToken($token)->deleteJson('/api/v1/products/'.$phone->id)
             ->assertOk()

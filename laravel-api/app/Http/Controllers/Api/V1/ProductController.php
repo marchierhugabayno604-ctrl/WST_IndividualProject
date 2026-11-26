@@ -50,7 +50,9 @@ class ProductController extends APIController
 
     public function replace(ReplaceProductRequest $request, Product $product): JsonResponse
     {
-        $this->authorize('update', $product);
+        if (! $this->isAble('update', $product)) {
+            return $this->notAuthorized('You are not authorized to update this product.');
+        }
         $product->update($request->mappedAttributes());
 
         return (new ProductResource($product->refresh()))->response();
@@ -58,7 +60,9 @@ class ProductController extends APIController
 
     public function update(UpdateProductRequest $request, Product $product): JsonResponse
     {
-        $this->authorize('update', $product);
+        if (! $this->isAble('update', $product)) {
+            return $this->notAuthorized('You are not authorized to update this product.');
+        }
         $product->update($request->mappedAttributes());
 
         return (new ProductResource($product->refresh()))->response();

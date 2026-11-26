@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Policies;
+namespace App\Policies\V1;
 
 use App\Models\Product;
 use App\Models\User;
@@ -30,8 +30,7 @@ class ProductPolicy
 
     public function update(User $user, Product $product): bool
     {
-        return $user->tokenCan('product:update')
-            || ($user->id === $product->user_id && $user->tokenCan('product:own:update'));
+        return $user->id === $product->user_id;
     }
 
     public function delete(User $user, Product $product): bool

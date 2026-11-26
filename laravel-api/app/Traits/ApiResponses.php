@@ -43,4 +43,10 @@ trait ApiResponses
             'status' => $statusCode,
         ], $statusCode);
     }
+
+    /** A logged-in user lacks permission for the requested action. */
+    protected function notAuthorized(string $message = 'Not authorized.'): JsonResponse
+    {
+        return $this->error($message, 403);
+    }
 }

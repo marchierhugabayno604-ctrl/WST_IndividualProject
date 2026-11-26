@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Permissions\V1\Abilities;
+
 class StoreProductRequest extends BaseProductRequest
 {
     public function rules(): array
@@ -10,7 +12,7 @@ class StoreProductRequest extends BaseProductRequest
             ? 'user'
             : 'data.relationships.user.data.id';
 
-        return [
+        $rules = [
             'data' => ['required', 'array'],
             'data.attributes' => ['required', 'array'],
             'data.attributes.product' => ['required', 'string', 'max:255'],
@@ -19,6 +21,13 @@ class StoreProductRequest extends BaseProductRequest
             'data.attributes.status' => ['required', 'string', 'in:A,C,H,X,active,inactive'],
             $userIdAttribute => ['required', 'integer', 'exists:users,id'],
         ];
+
+        $user = $this->user();
+        if ($user?->tokenCan(Abilities::CreateOwnProduct)) {
+            $rules[$userIdAttribute][] = 'size:'.$user->getKey();
+        }
+
+        return $rules;
     }
 
     protected function prepareForValidation(): void

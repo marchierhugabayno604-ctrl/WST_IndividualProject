@@ -107,6 +107,14 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.attributes.product', 'Phone Case')
             ->assertJsonPath('data.relationships.author.data.id', $owner->id);
 
+        $otherOwner = User::factory()->create(['role' => 'operator']);
+        $this->withToken($token)->postJson('/api/v1/products', [
+            'data' => [
+                'attributes' => ['product' => 'Misassigned', 'price' => 1, 'status' => 'A'],
+                'relationships' => ['user' => ['data' => ['id' => $otherOwner->id]]],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('data.relationships.user.data.id');
+
         $phone = Product::where('name', 'Phone Case')->firstOrFail();
         Product::factory()->for($owner)->create(['name' => 'Phone Pro', 'price' => 99, 'status' => 'active']);
         Product::factory()->for($owner)->create(['name' => 'Rice Bag', 'price' => 15, 'status' => 'inactive']);
@@ -136,6 +144,10 @@ class ApiV1Test extends TestCase
             ->assertOk()
             ->assertJsonPath('data.attributes.status', 'inactive');
         $this->assertSame('Phone Case', $phone->fresh()->name);
+
+        $this->withToken($token)->patchJson('/api/v1/products/'.$phone->id, [
+            'data' => ['relationships' => ['user' => ['data' => ['id' => $otherOwner->id]]]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('data.relationships.user.data.id');
 
         $managerToken = $this->tokenFor(User::factory()->create(['role' => 'mill_manager', 'is_manager' => true]));
         $this->withToken($managerToken)->putJson('/api/v1/products/'.$phone->id, [
@@ -170,6 +182,7 @@ class ApiV1Test extends TestCase
     {
         $owner = User::factory()->create(['role' => 'operator']);
         $token = $this->tokenFor($owner);
+
         Product::factory()->count(31)->for($owner)->create();
 
         $firstPage = $this->withToken($token)->getJson('/api/v1/products')->assertOk();
@@ -300,6 +313,10 @@ class ApiV1Test extends TestCase
     {
         $owner = User::factory()->create(['role' => 'operator']);
         $token = $this->tokenFor($owner);
+        $otherOwner = User::factory()->create(['role' => 'operator']);
+        $this->withToken($token)->postJson('/api/v1/users/'.$otherOwner->id.'/products', [
+            'data' => ['attributes' => ['product' => 'Wrong owner', 'price' => 1, 'status' => 'A']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('user');
 
         $created = $this->withToken($token)->postJson('/api/v1/users/'.$owner->id.'/products', [
             'data' => [

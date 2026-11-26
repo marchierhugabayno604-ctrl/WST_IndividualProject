@@ -10,7 +10,7 @@ class StoreProductRequest extends BaseProductRequest
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:10000'],
             'price' => ['required', 'numeric', 'min:0'],
-            'status' => ['sometimes', 'string', 'in:active,inactive'],
+            'status' => ['sometimes', 'string', 'in:active,inactive,A,C,H,X'],
         ];
     }
 }

@@ -10,7 +10,7 @@ class ReplaceProductRequest extends BaseProductRequest
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:10000'],
             'price' => ['required', 'numeric', 'min:0'],
-            'status' => ['required', 'string', 'in:active,inactive'],
+            'status' => ['required', 'string', 'in:active,inactive,A,C,H,X'],
         ];
     }
 }

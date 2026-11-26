@@ -13,7 +13,7 @@ final class ProductQuery
     public static function filtered(Builder $query, Request $request): Builder
     {
         $validated = Validator::make($request->query(), [
-            'status' => ['sometimes', 'string', 'in:active,inactive'],
+            'status' => ['sometimes', 'string', 'in:active,inactive,A,C,H,X'],
             'product' => ['sometimes', 'string', 'max:255'],
             'createdAt' => ['sometimes', 'string', 'max:45'],
             'sort' => ['sometimes', 'string', 'max:100'],

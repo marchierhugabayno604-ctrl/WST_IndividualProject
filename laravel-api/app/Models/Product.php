@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,12 +12,27 @@ class Product extends Model
     use HasFactory;
 
     protected $fillable = [
+        'product',
         'name',
         'description',
         'price',
         'status',
         'user_id',
     ];
+
+    protected $appends = ['product'];
+
+    /**
+     * The tutorial calls this field `product`; the existing table stores it as `name`.
+     * Keep both names usable without changing the applied products migration.
+     */
+    protected function product(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($value, array $attributes) => $attributes['name'] ?? null,
+            set: fn ($value) => ['name' => $value],
+        );
+    }
 
     protected function casts(): array
     {

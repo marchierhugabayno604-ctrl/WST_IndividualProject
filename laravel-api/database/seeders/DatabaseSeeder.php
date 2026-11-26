@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Models\Product;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -20,6 +21,10 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Test User', 'password' => 'password', 'role' => 'operator'],
         );
 
-        $this->call(ProductSeeder::class);
+        // Create 10 fake users
+        $users = User::factory(10)->create();
+
+        // Create 100 fake products and spread them across those 10 users
+        Product::factory(100)->recycle($users)->create();
     }
 }

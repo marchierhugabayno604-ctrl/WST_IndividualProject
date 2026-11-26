@@ -10,7 +10,7 @@ class UpdateProductRequest extends BaseProductRequest
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'price' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'status' => ['sometimes', 'required', 'string', 'in:active,inactive'],
+            'status' => ['sometimes', 'required', 'string', 'in:active,inactive,A,C,H,X'],
         ];
     }
 }

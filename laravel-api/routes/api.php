@@ -12,6 +12,8 @@ use App\Http\Controllers\Reports\AiAnalysisReportController;
 use App\Http\Controllers\Reports\MillingPerformanceReportController;
 use App\Http\Controllers\Reports\ProductionAnalyticsController;
 use App\Http\Controllers\Reports\ReportExportController;
+use App\Models\Product;
+use Illuminate\Http\Request;
 
 /*
 |--------------------------------------------------------------------------
@@ -74,3 +76,12 @@ Route::middleware(['auth:sanctum', 'role:admin,mill_manager'])
         Route::get('/{report}',                 [ReportExportController::class, 'show']);
         Route::get('/{report}/export/{format}', [ReportExportController::class, 'export']);
     });
+
+Route::get('/user', function (Request $request) {
+    return $request->user();
+})->middleware('auth:sanctum');
+
+// TEMPORARY: delete in Step 7. Returns every product so we can see the seeded data.
+Route::get('/products', function () {
+    return Product::all();
+});

@@ -36,9 +36,9 @@ Route::middleware(['auth:api', 'jwt.version'])->group(function () {
     Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
-    Route::get('/users/{user}/products', [UserProductsController::class, 'index'])->name('users.products.index');
-    Route::post('/users/{user}/products', [UserProductsController::class, 'store'])->name('users.products.store');
-    Route::put('/users/{user}/products/{product}', [UserProductsController::class, 'replace'])->name('users.products.replace');
-    Route::patch('/users/{user}/products/{product}', [UserProductsController::class, 'update'])->name('users.products.update');
-    Route::delete('/users/{user}/products/{product}', [UserProductsController::class, 'destroy'])->name('users.products.destroy');
+    Route::get('/users/{user}/products', [UserProductsController::class, 'index'])->name('users.products.index')->scopeBindings();
+    Route::post('/users/{user}/products', [UserProductsController::class, 'store'])->name('users.products.store')->scopeBindings();
+    Route::put('/users/{user}/products/{product}', [UserProductsController::class, 'replace'])->name('users.products.replace')->scopeBindings();
+    Route::patch('/users/{user}/products/{product}', [UserProductsController::class, 'update'])->name('users.products.update')->scopeBindings();
+    Route::delete('/users/{user}/products/{product}', [UserProductsController::class, 'destroy'])->name('users.products.destroy')->scopeBindings();
 });

@@ -301,7 +301,7 @@ class ApiV1Test extends TestCase
         $product = Product::factory()->for($owner)->create();
 
         $this->withToken($this->tokenFor($other))
-            ->patchJson('/api/v1/products/'.$product->id, ['name' => 'Stolen'])
+            ->patchJson('/api/v1/products/'.$product->id, ['data' => ['attributes' => ['product' => 'Stolen']]])
             ->assertForbidden();
 
         $this->withToken($this->tokenFor($other))
@@ -345,16 +345,19 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.attributes.product', 'Nested product');
 
-        $this->withToken($token)->patchJson('/api/v1/users/'.$owner->id.'/products/'.$productId, ['name' => 'Renamed'])
+        $this->withToken($token)->patchJson('/api/v1/users/'.$owner->id.'/products/'.$productId, [
+            'data' => ['attributes' => ['product' => 'Renamed']],
+        ])
             ->assertOk()
-            ->assertJsonPath('data.name', 'Renamed');
+            ->assertJsonPath('data.attributes.product', 'Renamed');
 
-        $this->withToken($token)->putJson('/api/v1/users/'.$owner->id.'/products/'.$productId, [
-            'name' => 'Replaced',
-            'description' => null,
-            'price' => 22,
-            'status' => 'active',
-        ])->assertOk()->assertJsonPath('data.name', 'Replaced');
+        $managerToken = $this->tokenFor(User::factory()->create(['role' => 'mill_manager', 'is_manager' => true]));
+        $this->withToken($managerToken)->putJson('/api/v1/users/'.$owner->id.'/products/'.$productId, [
+            'data' => [
+                'attributes' => ['product' => 'Replaced', 'description' => 'Replaced description', 'price' => 22, 'status' => 'active'],
+                'relationships' => ['user' => ['data' => ['id' => $owner->id]]],
+            ],
+        ])->assertOk()->assertJsonPath('data.attributes.product', 'Replaced');
 
         $this->withToken($token)->deleteJson('/api/v1/users/'.$owner->id.'/products/'.$productId)->assertOk();
         $this->assertDatabaseMissing('products', ['id' => $productId]);

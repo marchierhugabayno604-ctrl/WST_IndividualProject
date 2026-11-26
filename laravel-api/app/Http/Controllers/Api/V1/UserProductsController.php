@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Filters\V1\ProductFilter;
-use App\Http\Requests\ReplaceProductRequest;
+use App\Http\Requests\Api\V1\ReplaceProductRequest;
 use App\Http\Requests\Api\V1\StoreProductRequest;
-use App\Http\Requests\UpdateProductRequest;
-use App\Http\Resources\ProductResource as LegacyProductResource;
+use App\Http\Requests\Api\V1\UpdateProductRequest;
 use App\Http\Resources\V1\ProductResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\Product;
@@ -41,29 +40,30 @@ class UserProductsController extends APIController
 
     public function replace(ReplaceProductRequest $request, User $user, Product $product): JsonResponse
     {
-        $this->assertProductBelongsToUser($user, $product);
-        $this->authorize('update', $product);
+        if (! $this->isAble('replace', $product)) {
+            return $this->notAuthorized('You are not authorized to replace this product.');
+        }
         $product->update($request->mappedAttributes());
 
-        return ApiResponse::success((new LegacyProductResource($product->refresh()))->resolve($request), 'User product replaced.');
+        return (new ProductResource($product->refresh()))->response();
     }
 
     public function update(UpdateProductRequest $request, User $user, Product $product): JsonResponse
     {
-        $this->assertProductBelongsToUser($user, $product);
-        $this->authorize('update', $product);
+        if (! $this->isAble('update', $product)) {
+            return $this->notAuthorized('You are not authorized to update this product.');
+        }
         $product->update($request->mappedAttributes());
 
-        return ApiResponse::success((new LegacyProductResource($product->refresh()))->resolve($request), 'User product updated.');
+        return (new ProductResource($product->refresh()))->response();
     }
 
     public function destroy(Request $request, User $user, Product $product): JsonResponse
     {
-        $this->assertProductBelongsToUser($user, $product);
         $this->authorize('delete', $product);
         $product->delete();
 
-        return ApiResponse::success(null, 'User product deleted.');
+        return $this->ok('Product successfully deleted');
     }
 
     private function assertProductBelongsToUser(User $user, Product $product): void

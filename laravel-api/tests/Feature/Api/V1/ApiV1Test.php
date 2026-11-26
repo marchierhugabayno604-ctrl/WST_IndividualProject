@@ -370,9 +370,12 @@ class ApiV1Test extends TestCase
         $oldSubjectToken = $this->tokenFor($subject);
         $adminToken = $this->tokenFor($admin);
 
-        $this->withToken($adminToken)->patchJson('/api/v1/users/'.$subject->id, ['role' => 'operator'])
+        $this->withToken($adminToken)->patchJson('/api/v1/users/'.$subject->id, [
+            'data' => ['attributes' => ['isManager' => false]],
+        ])
             ->assertOk()
-            ->assertJsonPath('data.role', 'operator');
+            ->assertJsonPath('data.attributes.role', 'operator')
+            ->assertJsonPath('data.attributes.isManager', false);
 
         $this->withToken($oldSubjectToken)->getJson('/api/v1/auth/me')->assertUnauthorized();
         $this->assertSame(1, $subject->fresh()->token_version);
@@ -403,13 +406,15 @@ class ApiV1Test extends TestCase
         $token = $this->tokenFor($admin);
 
         $created = $this->withToken($token)->postJson('/api/v1/users', [
-            'name' => 'Created Operator',
-            'email' => 'created@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
-            'role' => 'operator',
-        ])->assertCreated()->assertJsonPath('data.role', 'operator')
-            ->assertJsonMissingPath('data.password');
+            'data' => ['attributes' => [
+                'name' => 'Created Operator',
+                'email' => 'created@example.test',
+                'password' => 'password123',
+                'isManager' => false,
+            ]],
+        ])->assertCreated()->assertJsonPath('data.attributes.role', 'operator')
+            ->assertJsonPath('data.attributes.isManager', false)
+            ->assertJsonMissingPath('data.attributes.password');
 
         $userId = $created->json('data.id');
 
@@ -418,10 +423,13 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.0.id', $admin->id);
 
         $this->withToken($token)->putJson('/api/v1/users/'.$userId, [
-            'name' => 'Replaced Operator',
-            'email' => 'replaced@example.test',
-            'role' => 'operator',
-        ])->assertOk()->assertJsonPath('data.name', 'Replaced Operator');
+            'data' => ['attributes' => [
+                'name' => 'Replaced Operator',
+                'email' => 'replaced@example.test',
+                'isManager' => false,
+                'password' => 'password456',
+            ]],
+        ])->assertOk()->assertJsonPath('data.attributes.name', 'Replaced Operator');
 
         $this->withToken($token)->deleteJson('/api/v1/users/'.$userId)->assertOk();
         $this->assertDatabaseMissing('users', ['id' => $userId]);

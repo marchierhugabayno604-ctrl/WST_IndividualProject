@@ -279,7 +279,17 @@ class ApiV1Test extends TestCase
         $productId = $created->json('data.id');
         $this->withToken($token)->getJson('/api/v1/users/'.$owner->id.'/products')
             ->assertOk()
-            ->assertJsonPath('meta.total', 1);
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.attributes.product', 'Nested product')
+            ->assertJsonMissingPath('data.0.attributes.description');
+
+        Product::factory()->for($owner)->create(['name' => 'Inactive nested', 'status' => 'inactive']);
+        Product::factory()->for(User::factory()->create())->create(['name' => 'Another owner product', 'status' => 'active']);
+
+        $this->withToken($token)->getJson('/api/v1/users/'.$owner->id.'/products?status=active')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.attributes.product', 'Nested product');
 
         $this->withToken($token)->patchJson('/api/v1/users/'.$owner->id.'/products/'.$productId, ['name' => 'Renamed'])
             ->assertOk()

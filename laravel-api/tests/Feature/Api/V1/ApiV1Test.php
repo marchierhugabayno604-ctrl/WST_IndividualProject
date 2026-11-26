@@ -142,8 +142,11 @@ class ApiV1Test extends TestCase
             'status' => 'active',
         ])->assertOk()->assertJsonPath('data.name', 'Replacement Case');
 
-        $this->withToken($token)->deleteJson('/api/v1/products/'.$phone->id)->assertOk();
+        $this->withToken($token)->deleteJson('/api/v1/products/'.$phone->id)
+            ->assertOk()
+            ->assertJsonPath('message', 'Product successfully deleted');
         $this->assertDatabaseMissing('products', ['id' => $phone->id]);
+        $this->withToken($token)->deleteJson('/api/v1/products/'.$phone->id)->assertNotFound();
     }
 
     public function test_product_resource_returns_paginated_jsonapi_payload_and_404_for_missing_product(): void

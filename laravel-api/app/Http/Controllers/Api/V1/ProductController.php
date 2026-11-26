@@ -69,7 +69,7 @@ class ProductController extends APIController
         $this->authorize('delete', $product);
         $product->delete();
 
-        return ApiResponse::success(null, 'Product deleted.');
+        return $this->ok('Product successfully deleted');
     }
 
 }

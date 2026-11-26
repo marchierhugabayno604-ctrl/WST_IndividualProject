@@ -19,18 +19,24 @@ class ProductPolicy
 
     public function create(User $user): bool
     {
-        return $user->tokenCan('product:create');
+        return $user->tokenCan('product:create') || $user->tokenCan('product:own:create');
     }
 
     public function createFor(User $user, User $owner): bool
     {
-        return $user->tokenCan('product:create')
-            && ($user->is($owner) || $user->tokenCan('user:update'));
+        return ($user->is($owner) && ($user->tokenCan('product:create') || $user->tokenCan('product:own:create')))
+            || ($user->tokenCan('product:create') && $user->tokenCan('user:update'));
     }
 
     public function update(User $user, Product $product): bool
     {
-        return $user->id === $product->user_id;
+        return $user->tokenCan('product:update')
+            || ($user->id === $product->user_id && $user->tokenCan('product:own:update'));
+    }
+
+    public function replace(User $user, Product $product): bool
+    {
+        return $user->tokenCan('product:replace');
     }
 
     public function delete(User $user, Product $product): bool

@@ -50,8 +50,8 @@ class ProductController extends APIController
 
     public function replace(ReplaceProductRequest $request, Product $product): JsonResponse
     {
-        if (! $this->isAble('update', $product)) {
-            return $this->notAuthorized('You are not authorized to update this product.');
+        if (! $this->isAble('replace', $product)) {
+            return $this->notAuthorized('You are not authorized to replace this product.');
         }
         $product->update($request->mappedAttributes());
 

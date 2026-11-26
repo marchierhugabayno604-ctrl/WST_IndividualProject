@@ -137,7 +137,8 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.attributes.status', 'inactive');
         $this->assertSame('Phone Case', $phone->fresh()->name);
 
-        $this->withToken($token)->putJson('/api/v1/products/'.$phone->id, [
+        $managerToken = $this->tokenFor(User::factory()->create(['role' => 'mill_manager', 'is_manager' => true]));
+        $this->withToken($managerToken)->putJson('/api/v1/products/'.$phone->id, [
             'data' => [
                 'attributes' => [
                     'product' => 'Replacement Case',
@@ -149,7 +150,7 @@ class ApiV1Test extends TestCase
             ],
         ])->assertOk()->assertJsonPath('data.attributes.product', 'Replacement Case');
 
-        $this->withToken($token)->putJson('/api/v1/products/'.$phone->id, [
+        $this->withToken($managerToken)->putJson('/api/v1/products/'.$phone->id, [
             'data' => ['attributes' => ['product' => 'Incomplete']],
         ])->assertUnprocessable()->assertJsonValidationErrors([
             'data.attributes.description',
@@ -355,6 +356,25 @@ class ApiV1Test extends TestCase
 
         $this->withToken($oldSubjectToken)->getJson('/api/v1/auth/me')->assertUnauthorized();
         $this->assertSame(1, $subject->fresh()->token_version);
+    }
+
+    public function test_jwt_abilities_distinguish_operators_and_managers(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator', 'is_manager' => false]);
+        $manager = User::factory()->create(['role' => 'mill_manager', 'is_manager' => true]);
+
+        $operatorAbilities = $operator->apiTokenAbilities();
+        $managerAbilities = $manager->apiTokenAbilities();
+        $this->assertContains('product:own:update', $operatorAbilities);
+        $this->assertNotContains('product:update', $operatorAbilities);
+        $this->assertContains('product:update', $managerAbilities);
+        $this->assertContains('user:delete', $managerAbilities);
+
+        $product = Product::factory()->for($operator)->create();
+        $managerToken = $this->tokenFor($manager);
+        $this->withToken($managerToken)->patchJson('/api/v1/products/'.$product->id, [
+            'data' => ['attributes' => ['status' => 'H']],
+        ])->assertOk();
     }
 
     public function test_admin_can_create_read_replace_and_delete_users_without_exposing_passwords(): void

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use App\Http\Filters\V1\QueryFilter;
+use App\Permissions\V1\Abilities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,6 +25,7 @@ class User extends Authenticatable implements JWTSubject
         'email',
         'password',
         'role',
+        'is_manager',
     ];
 
     protected $hidden = [
@@ -37,6 +39,7 @@ class User extends Authenticatable implements JWTSubject
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'token_version' => 'integer',
+            'is_manager' => 'boolean',
         ];
     }
 
@@ -95,6 +98,26 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(Product::class);
     }
 
+    public function grainAssessments(): HasMany
+    {
+        return $this->hasMany(GrainAssessment::class);
+    }
+
+    public function millingRecords(): HasMany
+    {
+        return $this->hasMany(MillingRecord::class);
+    }
+
+    public function productionRecords(): HasMany
+    {
+        return $this->hasMany(ProductionRecord::class);
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(Report::class, 'generated_by');
+    }
+
     /**
      * Query scope: User::filter($filters) applies the filters sent in the URL.
      */
@@ -110,29 +133,6 @@ class User extends Authenticatable implements JWTSubject
      */
     public function apiTokenAbilities(): array
     {
-        $abilities = [
-            'product:read',
-            'product:create',
-            'product:own:update',
-            'product:own:delete',
-            'user:own:read',
-            'user:own:update',
-        ];
-
-        if ($this->isMillManager() || $this->isAdmin()) {
-            $abilities = array_merge($abilities, [
-                'product:update',
-                'product:delete',
-                'user:read',
-                'user:create',
-                'user:update',
-            ]);
-        }
-
-        if ($this->isAdmin()) {
-            $abilities[] = 'user:delete';
-        }
-
-        return array_values(array_unique($abilities));
+        return Abilities::getAbilities($this);
     }
 }

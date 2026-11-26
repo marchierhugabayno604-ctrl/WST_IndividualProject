@@ -242,12 +242,21 @@ class ReportAnalyticsService
 
         $totalOutput = (clone $query)->sum('total_output_kg');
 
-        $groupFormats = [
-            'daily'   => ['format' => 'DATE(production_date)',         'label' => 'date'],
-            'weekly'  => ['format' => 'YEARWEEK(production_date, 1)',  'label' => 'week'],
-            'monthly' => ['format' => "DATE_FORMAT(production_date, '%Y-%m')", 'label' => 'month'],
-            'yearly'  => ['format' => 'YEAR(production_date)',         'label' => 'year'],
-        ];
+        $driver = DB::connection()->getDriverName();
+
+        $groupFormats = $driver === 'sqlite'
+            ? [
+                'daily'   => ['format' => "strftime('%Y-%m-%d', production_date)", 'label' => 'date'],
+                'weekly'  => ['format' => "strftime('%Y-%W', production_date)",    'label' => 'week'],
+                'monthly' => ['format' => "strftime('%Y-%m', production_date)",    'label' => 'month'],
+                'yearly'  => ['format' => "strftime('%Y', production_date)",       'label' => 'year'],
+            ]
+            : [
+                'daily'   => ['format' => 'DATE(production_date)',                 'label' => 'date'],
+                'weekly'  => ['format' => 'YEARWEEK(production_date, 1)',          'label' => 'week'],
+                'monthly' => ['format' => "DATE_FORMAT(production_date, '%Y-%m')", 'label' => 'month'],
+                'yearly'  => ['format' => 'YEAR(production_date)',                 'label' => 'year'],
+            ];
 
         $groupConfig = $groupFormats[$groupBy] ?? $groupFormats['daily'];
 

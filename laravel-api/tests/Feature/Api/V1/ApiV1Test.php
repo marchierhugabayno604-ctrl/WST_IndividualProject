@@ -92,14 +92,20 @@ class ApiV1Test extends TestCase
         $token = $this->tokenFor($owner);
 
         $created = $this->withToken($token)->postJson('/api/v1/products', [
-            'name' => 'Phone Case',
-            'description' => 'Protective case',
-            'price' => 29.95,
-            'status' => 'active',
+            'data' => [
+                'type' => 'products',
+                'attributes' => [
+                    'product' => 'Phone Case',
+                    'description' => 'Protective case',
+                    'price' => 29.95,
+                    'status' => 'active',
+                ],
+                'relationships' => ['user' => ['data' => ['id' => $owner->id]]],
+            ],
         ]);
         $created->assertCreated()
-            ->assertJsonPath('data.name', 'Phone Case')
-            ->assertJsonMissingPath('data.description');
+            ->assertJsonPath('data.attributes.product', 'Phone Case')
+            ->assertJsonPath('data.relationships.author.data.id', $owner->id);
 
         $phone = Product::where('name', 'Phone Case')->firstOrFail();
         Product::factory()->for($owner)->create(['name' => 'Phone Pro', 'price' => 99, 'status' => 'active']);
@@ -276,10 +282,15 @@ class ApiV1Test extends TestCase
         $token = $this->tokenFor($owner);
 
         $created = $this->withToken($token)->postJson('/api/v1/users/'.$owner->id.'/products', [
-            'name' => 'Nested product',
-            'description' => 'Owned by this user',
-            'price' => 20,
-            'status' => 'active',
+            'data' => [
+                'type' => 'products',
+                'attributes' => [
+                    'product' => 'Nested product',
+                    'description' => 'Owned by this user',
+                    'price' => 20,
+                    'status' => 'active',
+                ],
+            ],
         ])->assertCreated();
 
         $productId = $created->json('data.id');

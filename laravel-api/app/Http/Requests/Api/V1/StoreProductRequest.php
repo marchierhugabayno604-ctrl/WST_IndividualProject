@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Http\Requests\Api\V1;
+
+class StoreProductRequest extends BaseProductRequest
+{
+    public function rules(): array
+    {
+        $userIdAttribute = $this->routeIs('users.products.store')
+            ? 'user'
+            : 'data.relationships.user.data.id';
+
+        return [
+            'data' => ['required', 'array'],
+            'data.attributes' => ['required', 'array'],
+            'data.attributes.product' => ['required', 'string', 'max:255'],
+            'data.attributes.description' => ['sometimes', 'nullable', 'string', 'max:10000'],
+            'data.attributes.price' => ['required', 'numeric', 'min:0'],
+            'data.attributes.status' => ['required', 'string', 'in:A,C,H,X,active,inactive'],
+            $userIdAttribute => ['required', 'integer', 'exists:users,id'],
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->routeIs('users.products.store')) {
+            $this->merge(['user' => $this->route('user')->getKey()]);
+        }
+    }
+}

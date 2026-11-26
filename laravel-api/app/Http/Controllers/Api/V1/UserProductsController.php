@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Filters\V1\ProductFilter;
 use App\Http\Requests\ReplaceProductRequest;
-use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\Api\V1\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Http\Resources\ProductResource as LegacyProductResource;
 use App\Http\Resources\V1\ProductResource;
@@ -36,7 +36,7 @@ class UserProductsController extends APIController
         $this->authorize('createFor', [Product::class, $user]);
         $product = $user->products()->create($request->mappedAttributes());
 
-        return ApiResponse::success((new LegacyProductResource($product))->resolve($request), 'Product created for user.', 201);
+        return (new ProductResource($product))->response()->setStatusCode(201);
     }
 
     public function replace(ReplaceProductRequest $request, User $user, Product $product): JsonResponse

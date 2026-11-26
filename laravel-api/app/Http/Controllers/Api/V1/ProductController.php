@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\ReplaceProductRequest;
-use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\Api\V1\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Http\Filters\V1\ProductFilter;
 use App\Http\Resources\ProductResource as LegacyProductResource;
@@ -30,9 +30,9 @@ class ProductController extends APIController
     public function store(StoreProductRequest $request): JsonResponse
     {
         $this->authorize('create', Product::class);
-        $product = $request->user()->products()->create($request->mappedAttributes());
+        $product = Product::create($request->mappedAttributes());
 
-        return ApiResponse::success((new LegacyProductResource($product))->resolve($request), 'Product created.', 201);
+        return (new ProductResource($product))->response()->setStatusCode(201);
     }
 
     public function show(Request $request, Product $product): JsonResponse

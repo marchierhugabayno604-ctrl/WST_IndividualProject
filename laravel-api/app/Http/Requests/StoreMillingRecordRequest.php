@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreMillingRecordRequest extends FormRequest
 {
@@ -10,9 +11,11 @@ class StoreMillingRecordRequest extends FormRequest
 
     public function rules(): array
     {
+        $millingRecord = $this->route('milling_record');
+
         return [
             'grain_assessment_id' => ['nullable', 'exists:grain_assessments,id'],
-            'batch_number'        => ['required', 'string', 'max:100', 'unique:milling_records,batch_number'],
+            'batch_number'        => ['required', 'string', 'max:100', Rule::unique('milling_records', 'batch_number')->ignore($millingRecord)],
             'milling_date'        => ['required', 'date'],
             'rice_input_kg'       => ['required', 'numeric', 'min:0.001'],
             'milled_output_kg'    => ['required', 'numeric', 'min:0'],

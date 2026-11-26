@@ -109,9 +109,14 @@ class ApiV1Test extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.attributes.product', 'Phone Pro')
             ->assertJsonPath('data.1.attributes.product', 'Phone Case')
-            ->assertJsonPath('data.1.attributes.description', 'Protective case')
+            ->assertJsonMissingPath('data.1.attributes.description')
             ->assertJsonPath('data.1.relationships.author.data.id', $owner->id)
             ->assertJsonPath('meta.total', 2);
+
+        $this->withToken($token)->getJson('/api/v1/products/'.$phone->id)
+            ->assertOk()
+            ->assertJsonPath('data.attributes.description', 'Protective case')
+            ->assertJsonPath('data.relationships.author.links.self', route('authors.show', ['author' => $owner->id]));
 
         $this->withToken($token)->getJson('/api/v1/products?include=unknown')
             ->assertUnprocessable()
@@ -159,6 +164,26 @@ class ApiV1Test extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/products/999999')
             ->assertNotFound();
+    }
+
+    public function test_authors_endpoints_list_product_owners_and_return_one_author(): void
+    {
+        $owner = User::factory()->create(['role' => 'operator']);
+        User::factory()->create(['role' => 'operator']);
+        Product::factory()->for($owner)->create();
+        $token = $this->tokenFor($owner);
+
+        $authors = $this->withToken($token)->getJson('/api/v1/authors')->assertOk();
+        $authors->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.type', 'user')
+            ->assertJsonPath('data.0.id', $owner->id)
+            ->assertJsonPath('data.0.attributes.email', $owner->email)
+            ->assertJsonPath('data.0.links.self', route('authors.show', ['author' => $owner->id]));
+
+        $this->withToken($token)->getJson('/api/v1/authors/'.$owner->id)
+            ->assertOk()
+            ->assertJsonPath('data.id', $owner->id)
+            ->assertJsonPath('data.type', 'user');
     }
 
     public function test_product_filters_reject_unapproved_sort_columns(): void

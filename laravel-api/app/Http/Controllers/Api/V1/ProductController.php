@@ -16,11 +16,11 @@ use App\Services\ProductQuery;
 
 class ProductController extends APIController
 {
-    public function index(ProductFilter $filters, Request $request): JsonResponse
+    public function index(ProductFilter $filters): JsonResponse
     {
         $this->authorize('viewAny', Product::class);
         // Apply the URL filters (?status=A, ?product=*, ?include=author ...)
-        $products = ProductQuery::sorted(Product::filter($filters), $request)
+        $products = Product::filter($filters)
             ->paginate(15)
             ->withQueryString();
 

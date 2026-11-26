@@ -9,6 +9,15 @@ use Illuminate\Validation\ValidationException;
  */
 class ProductFilter extends QueryFilter
 {
+    // The columns clients may sort products by.
+    protected array $sortable = [
+        'product' => 'name',
+        'status',
+        'price',
+        'createdAt' => 'created_at',
+        'updatedAt' => 'updated_at',
+    ];
+
     /**
      * ?createdAt=2026-08-19 (one day) or a comma-separated date range.
      */

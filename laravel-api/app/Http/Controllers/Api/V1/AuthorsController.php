@@ -2,26 +2,34 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Filters\V1\AuthorFilter;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 
 /**
- * Read-only view of the users who have written products (the "authors").
+ * Read-only view of users who have authored records across the API.
  */
 class AuthorsController extends APIController
 {
     /**
      * GET /api/v1/authors
-     * Lists only users who own at least one product, 15 per page.
+     * Lists users who own at least one product or milling/grain/production/report record.
      */
-    public function index()
+    public function index(AuthorFilter $filters)
     {
-        // ?include=products: load each author's products in one extra query
-        if ($this->include('products')) {
-            return UserResource::collection(User::has('products')->with('products')->paginate());
-        }
+        $authors = User::query()
+            ->where(function ($query): void {
+                $query->whereHas('products')
+                    ->orWhereHas('grainAssessments')
+                    ->orWhereHas('millingRecords')
+                    ->orWhereHas('productionRecords')
+                    ->orWhereHas('reports');
+            })
+            ->filter($filters)
+            ->paginate()
+            ->withQueryString();
 
-        return UserResource::collection(User::has('products')->paginate());
+        return UserResource::collection($authors);
     }
 
     /**
@@ -30,9 +38,15 @@ class AuthorsController extends APIController
      */
     public function show(User $author)
     {
-        // ?include=products: load this author's products
-        if ($this->include('products')) {
-            return new UserResource($author->load('products'));
+        $relations = [];
+        foreach (['products', 'grainAssessments', 'millingRecords', 'productionRecords', 'reports'] as $relation) {
+            if ($this->include($relation)) {
+                $relations[] = $relation;
+            }
+        }
+
+        if ($relations !== []) {
+            $author->load($relations);
         }
 
         return new UserResource($author);

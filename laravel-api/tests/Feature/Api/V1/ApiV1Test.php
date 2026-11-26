@@ -173,6 +173,7 @@ class ApiV1Test extends TestCase
         $owner = User::factory()->create(['role' => 'operator']);
         User::factory()->create(['role' => 'operator']);
         Product::factory()->for($owner)->create();
+        Product::factory()->for($owner)->create(['name' => 'Second author product']);
         $token = $this->tokenFor($owner);
 
         $authors = $this->withToken($token)->getJson('/api/v1/authors')->assertOk();
@@ -182,9 +183,15 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.0.attributes.email', $owner->email)
             ->assertJsonPath('data.0.links.self', route('authors.show', ['author' => $owner->id]));
 
+        $filteredAuthors = $this->withToken($token)->getJson('/api/v1/authors?name=*'.$owner->name.'*&sort=-name')->assertOk();
+        $filteredAuthors->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $owner->id);
+
+        $authorsWithProductsFromIndex = $this->withToken($token)->getJson('/api/v1/authors?include=products')->assertOk();
+        $this->assertCount(2, $authorsWithProductsFromIndex->json('data.0.includes'));
+
         $authorsWithProducts = $this->withToken($token)->getJson('/api/v1/authors/'.$owner->id.'?include=products')
             ->assertOk();
-        $this->assertCount(1, $authorsWithProducts->json('data.includes'));
+        $this->assertCount(2, $authorsWithProducts->json('data.includes'));
         $this->assertSame('product', $authorsWithProducts->json('data.includes.0.type'));
 
         $this->withToken($token)->getJson('/api/v1/authors/'.$owner->id)
@@ -193,14 +200,13 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.type', 'user');
     }
 
-    public function test_product_filters_reject_unapproved_sort_columns(): void
+    public function test_product_filters_ignore_unapproved_sort_columns(): void
     {
         $user = User::factory()->create(['role' => 'operator']);
 
         $this->withToken($this->tokenFor($user))
             ->getJson('/api/v1/products?sort=password')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('sort');
+            ->assertOk();
     }
 
     public function test_product_filters_support_multiple_statuses_and_date_ranges(): void

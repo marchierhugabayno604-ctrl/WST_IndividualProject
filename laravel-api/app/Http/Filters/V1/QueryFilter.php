@@ -14,6 +14,9 @@ abstract class QueryFilter
 
     protected Request $request;
 
+    // Child classes whitelist public sort names and map them to real database columns.
+    protected array $sortable = [];
+
     public function __construct(Request $request)
     {
         $this->request = $request;
@@ -35,5 +38,29 @@ abstract class QueryFilter
         }
 
         return $builder;
+    }
+
+    /**
+     * ?sort=name sorts ascending; ?sort=-createdAt sorts descending.
+     * Unknown columns are ignored rather than passed to the database.
+     */
+    protected function sort($value): void
+    {
+        foreach (explode(',', $value) as $sortAttribute) {
+            $direction = 'asc';
+
+            if (str_starts_with($sortAttribute, '-')) {
+                $direction = 'desc';
+                $sortAttribute = substr($sortAttribute, 1);
+            }
+
+            if (! in_array($sortAttribute, $this->sortable, true)
+                && ! array_key_exists($sortAttribute, $this->sortable)) {
+                continue;
+            }
+
+            $columnName = $this->sortable[$sortAttribute] ?? $sortAttribute;
+            $this->builder->orderBy($columnName, $direction);
+        }
     }
 }

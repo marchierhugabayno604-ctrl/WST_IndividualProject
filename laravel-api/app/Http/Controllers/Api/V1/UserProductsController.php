@@ -11,7 +11,6 @@ use App\Http\Resources\V1\ProductResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\Product;
 use App\Models\User;
-use App\Services\ProductQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,10 +23,10 @@ class UserProductsController extends APIController
                 && ($request->user()->tokenCan('user:read') || $request->user()->getKey() == $user->getKey()),
             403,
         );
-        $products = ProductQuery::sorted(
-            Product::where('user_id', $user->id)->filter($filters),
-            $request,
-        )->paginate(15)->withQueryString();
+        $products = Product::where('user_id', $user->id)
+            ->filter($filters)
+            ->paginate(15)
+            ->withQueryString();
 
         return ProductResource::collection($products)->response();
     }

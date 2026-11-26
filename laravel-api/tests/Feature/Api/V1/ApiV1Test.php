@@ -203,6 +203,52 @@ class ApiV1Test extends TestCase
             ->assertJsonValidationErrors('sort');
     }
 
+    public function test_product_filters_support_multiple_statuses_and_date_ranges(): void
+    {
+        $owner = User::factory()->create(['role' => 'operator']);
+        $token = $this->tokenFor($owner);
+
+        Product::factory()->for($owner)->create([
+            'name' => 'Alpha rice',
+            'status' => 'A',
+            'created_at' => '2026-01-15 09:00:00',
+            'updated_at' => '2026-03-15 09:00:00',
+        ]);
+        Product::factory()->for($owner)->create([
+            'name' => 'Crab flour',
+            'status' => 'H',
+            'created_at' => '2026-02-10 09:00:00',
+            'updated_at' => '2026-02-10 09:00:00',
+        ]);
+        Product::factory()->for($owner)->create([
+            'name' => 'Oat flour',
+            'status' => 'X',
+            'created_at' => '2026-03-10 09:00:00',
+            'updated_at' => '2026-03-10 09:00:00',
+        ]);
+
+        $this->withToken($token)->getJson('/api/v1/products?status=A,H')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2);
+
+        $this->withToken($token)->getJson('/api/v1/products?product=*ab*')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.attributes.product', 'Crab flour');
+
+        $this->withToken($token)->getJson('/api/v1/products?createdAt=2026-01-01,2026-02-28')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2);
+
+        $this->withToken($token)->getJson('/api/v1/products?updatedAt=2026-02-10')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+
+        $this->withToken($token)->getJson('/api/v1/products?createdAt=not-a-date')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('createdAt');
+    }
+
     public function test_product_ownership_and_nested_product_ownership_are_enforced(): void
     {
         $owner = User::factory()->create(['role' => 'operator']);

@@ -64,6 +64,32 @@ final class ProductQuery
         return $query;
     }
 
+    /**
+     * Preserve the product API's existing safe sort allowlist and default order.
+     */
+    public static function sorted(Builder $query, Request $request): Builder
+    {
+        $validated = Validator::make($request->query(), [
+            'sort' => ['sometimes', 'string', 'max:100'],
+        ])->validate();
+
+        $sortable = ['name' => 'name', 'status' => 'status', 'price' => 'price', 'createdAt' => 'created_at'];
+        if (isset($validated['sort'])) {
+            foreach (explode(',', $validated['sort']) as $sort) {
+                $descending = str_starts_with($sort, '-');
+                $key = ltrim($sort, '-');
+                if (! isset($sortable[$key])) {
+                    throw ValidationException::withMessages(['sort' => ['Allowed columns: name, status, price, createdAt.']]);
+                }
+                $query->orderBy($sortable[$key], $descending ? 'desc' : 'asc');
+            }
+        } else {
+            $query->latest('created_at');
+        }
+
+        return $query;
+    }
+
     public static function loadRequestedRelationships(Product $product, Request $request): Product
     {
         $includes = array_filter(explode(',', (string) $request->query('include', '')));

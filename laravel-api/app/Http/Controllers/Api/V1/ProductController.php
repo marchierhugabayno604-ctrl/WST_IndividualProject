@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\ReplaceProductRequest;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductRequest;
+use App\Http\Filters\V1\ProductFilter;
 use App\Http\Resources\ProductResource as LegacyProductResource;
 use App\Http\Resources\V1\ProductResource;
 use App\Http\Responses\ApiResponse;
@@ -15,17 +16,13 @@ use App\Services\ProductQuery;
 
 class ProductController extends APIController
 {
-    public function index(Request $request): JsonResponse
+    public function index(ProductFilter $filters, Request $request): JsonResponse
     {
         $this->authorize('viewAny', Product::class);
-        $query = ProductQuery::filtered(Product::query(), $request);
-
-        // ?include=author: eager load the authors in one extra query
-        if ($this->include('author') || $this->include('user')) {
-            $query->with('author');
-        }
-
-        $products = $query->paginate(15)->withQueryString();
+        // Apply the URL filters (?status=A, ?product=*, ?include=author ...)
+        $products = ProductQuery::sorted(Product::filter($filters), $request)
+            ->paginate(15)
+            ->withQueryString();
 
         return ProductResource::collection($products)->response();
     }

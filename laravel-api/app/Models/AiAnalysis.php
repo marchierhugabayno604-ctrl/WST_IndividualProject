@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Http\Filters\V1\QueryFilter;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AiAnalysis extends Model
 {
+    use HasFactory;
+
     protected $table = 'ai_analyses';
 
     protected $fillable = [
@@ -30,5 +35,10 @@ class AiAnalysis extends Model
     public function grainAssessment(): BelongsTo
     {
         return $this->belongsTo(GrainAssessment::class);
+    }
+
+    public function scopeFilter(Builder $builder, QueryFilter $filters): Builder
+    {
+        return $filters->apply($builder);
     }
 }

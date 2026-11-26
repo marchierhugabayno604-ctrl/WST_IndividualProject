@@ -45,9 +45,6 @@ final class ProductQuery
             if ($unknown !== []) {
                 throw ValidationException::withMessages(['include' => ['Allowed values are author, user, and details.']]);
             }
-            if (array_intersect($includes, ['author', 'user'])) {
-                $query->with('user:id,name');
-            }
         }
 
         $sortable = ['name' => 'name', 'status' => 'status', 'price' => 'price', 'createdAt' => 'created_at'];
@@ -74,10 +71,6 @@ final class ProductQuery
         if ($unknown !== []) {
             throw ValidationException::withMessages(['include' => ['Allowed values are author, user, and details.']]);
         }
-        if (array_intersect($includes, ['author', 'user'])) {
-            $product->load('user:id,name');
-        }
-
         return $product;
     }
 }

@@ -111,6 +111,8 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.1.attributes.product', 'Phone Case')
             ->assertJsonMissingPath('data.1.attributes.description')
             ->assertJsonPath('data.1.relationships.author.data.id', $owner->id)
+            ->assertJsonPath('data.1.includes.attributes.name', $owner->name)
+            ->assertJsonPath('data.1.includes.attributes.email', $owner->email)
             ->assertJsonPath('meta.total', 2);
 
         $this->withToken($token)->getJson('/api/v1/products/'.$phone->id)
@@ -179,6 +181,11 @@ class ApiV1Test extends TestCase
             ->assertJsonPath('data.0.id', $owner->id)
             ->assertJsonPath('data.0.attributes.email', $owner->email)
             ->assertJsonPath('data.0.links.self', route('authors.show', ['author' => $owner->id]));
+
+        $authorsWithProducts = $this->withToken($token)->getJson('/api/v1/authors/'.$owner->id.'?include=products')
+            ->assertOk();
+        $this->assertCount(1, $authorsWithProducts->json('data.includes'));
+        $this->assertSame('product', $authorsWithProducts->json('data.includes.0.type'));
 
         $this->withToken($token)->getJson('/api/v1/authors/'.$owner->id)
             ->assertOk()

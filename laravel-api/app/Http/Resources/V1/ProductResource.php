@@ -4,6 +4,7 @@ namespace App\Http\Resources\V1;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Http\Resources\V1\UserResource;
 
 /**
  * Transforms a Product model into the JSON structure our API returns.
@@ -45,6 +46,8 @@ class ProductResource extends JsonResource
                     ],
                 ],
             ],
+            // The author object, present only when requested with ?include=author
+            'includes' => new UserResource($this->whenLoaded('author')),
             // Link to this product
             'links' => [
                 'self' => route('products.show', ['product' => $this->id]),
